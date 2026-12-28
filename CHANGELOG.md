@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- UCI support, so the engine can finally sit down in your favourite chess GUI (#8)
 - A new search in C that looks at over three million positions per second, on one core or several (#7)
 - The engine went to school and was its own teacher: a neural evaluation, learned from 45 million positions of self-play, no human games needed (#6)
 - New floorboards: a C core with bitboards that counts millions of positions before your coffee cools. (#5)
