@@ -68,7 +68,7 @@ Or watch it play the very first version:
 ## Technologies
 
 - Python; the search itself uses only the standard library
-- C11 for the new core with bitboards, called through ctypes. The engine does not use it yet
+- C11 for the new core with bitboards and a neural network, called through ctypes. The engine does not use it yet
 - [python-chess](https://python-chess.readthedocs.io) for the rules in matches and for the textbook `minimax` and `alphabeta`
 - pytest
 
@@ -79,7 +79,7 @@ play_match.py   play in the browser, or let two agents play each other
 src/chess_engine/
   engine.py     the engine (v16), one self-contained file
   match.py      lets two agent files play each other on a clock
-  core/         C core in progress: bitboards and move generation
+  core/         C core in progress: bitboards, move generation and neural evaluation
   play.py       play against the engine in the terminal
 versions/       v1 to v15, the development line before the current engine
 variants/       variants A and C, developed in parallel as rivals (variant B became v16)
