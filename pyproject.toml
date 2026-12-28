@@ -5,11 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "python-chess-engine"
 version = "1.0.0"
-description = "Chess engine with a neural evaluation learned from self-play: C search core and Python tooling"
+description = "Chess engine with a neural evaluation learned from self-play: C search core, Python training and tooling"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 dependencies = ["chess>=1.11"]
+
+[project.optional-dependencies]
+training = ["numpy>=1.26", "torch>=2.2"]
 
 [project.scripts]
 chess-engine = "chess_engine.uci:main"

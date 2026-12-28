@@ -5,7 +5,7 @@ import chess
 import numpy as np
 import pytest
 
-from chess_engine.core import lib, load_net
+from chess_engine.core import lib, load_net, match, params
 from chess_engine.engine import Engine, time_limits
 
 KIWIPETE = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"
@@ -90,3 +90,14 @@ def test_time_limits_never_exceed_the_clock():
             for moves_to_go in (None, 1, 40):
                 planned, maximum = time_limits(remaining, increment, moves_to_go)
                 assert 0 < planned <= maximum < max(remaining, 0.02)
+
+
+def test_search_parameters_reach_the_core():
+    info = params()
+    assert all(low <= value <= high and high > 0 for value, low, high in info.values())
+    net = load_net()
+    defaults = {name: value for name, (value, _, _) in info.items()}
+    plain = match(net, net, 8, nodes=1000, threads=1)
+    assert plain == match(net, net, 8, nodes=1000, threads=1, params0=defaults)
+    with pytest.raises(ValueError):
+        match(net, net, 2, nodes=1000, params0={"asp": 0})

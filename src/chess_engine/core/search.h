@@ -16,7 +16,7 @@ enum { UPPER = 1, LOWER = 2, EXACT = 3 };
 enum { OFF_NULL = 1, OFF_LMR = 2, OFF_SINGULAR = 4, OFF_CORR = 8, OFF_RFP = 16, OFF_LMP = 32, OFF_SEE = 64,
        OFF_FUTILITY = 128, OFF_CONT = 256, OFF_NET = 512, OFF_PROBCUT = 1024 };
 
-/* Tunable numbers: name, value, minimum, maximum. */
+/* Tunable numbers: name, value, minimum, maximum. training/spsa.py optimises them in self-play. */
 #define PARAMS(X) \
     X(rfp_margin, 81, 30, 150) X(rfp_depth, 8, 4, 12) X(razor_base, 270, 50, 500) X(razor_mult, 245, 80, 500) \
     X(null_base, 5, 3, 6) X(null_div, 225, 80, 400) X(null_margin, 108, -50, 300) X(probcut, 214, 80, 350) \
