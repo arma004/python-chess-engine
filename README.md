@@ -47,6 +47,8 @@ A win counts 1, a draw 0.5. Every game was played with five seconds per player.
 
 ## Quick start
 
+Needs Python 3.10 or newer and a C compiler (Xcode command line tools, GCC or Clang).
+
 ```sh
 git clone https://github.com/arma004/python-chess-engine.git
 cd python-chess-engine
@@ -63,11 +65,10 @@ Or watch it play the very first version:
 .venv/bin/python -m chess_engine.match versions/chess_agent_v1.py
 ```
 
-Needs Python 3.10 or newer.
-
 ## Technologies
 
 - Python; the search itself uses only the standard library
+- C11 for the new core with bitboards, called through ctypes. The engine does not use it yet
 - [python-chess](https://python-chess.readthedocs.io) for the rules in matches and for the textbook `minimax` and `alphabeta`
 - pytest
 
@@ -78,6 +79,7 @@ play_match.py   play in the browser, or let two agents play each other
 src/chess_engine/
   engine.py     the engine (v16), one self-contained file
   match.py      lets two agent files play each other on a clock
+  core/         C core in progress: bitboards and move generation
   play.py       play against the engine in the terminal
 versions/       v1 to v15, the development line before the current engine
 variants/       variants A and C, developed in parallel as rivals (variant B became v16)

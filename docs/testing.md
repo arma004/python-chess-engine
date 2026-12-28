@@ -7,6 +7,7 @@
 | Test | What it checks |
 |---|---|
 | Perft | The move generator finds exactly the published number of positions for four standard test positions, including castling, en passant and promotions |
+| C core | The same count for five positions, up to 15.8 million |
 | Alpha-beta | Same value as minimax, fewer nodes |
 | Evaluation | Mirroring the position flips the sign of the score |
 | Mate in one | Found with both colours |

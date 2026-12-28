@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,12 +7,15 @@ name = "python-chess-engine"
 version = "0.1.0"
 description = "Chess engine in pure Python that plays a whole game on a five-second clock"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
 requires-python = ">=3.10"
 dependencies = ["chess>=1.11"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"chess_engine.core" = ["*.h", "*.c"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
