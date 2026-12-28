@@ -2,7 +2,21 @@
 
 Commands assume the installation from the [README](../README.md#quick-start) and are run from the repo root.
 
-## Play against the engine
+## Play in the browser
+
+```sh
+.venv/bin/python play_match.py
+```
+
+A board opens at `http://127.0.0.1:8000`; `--port` picks another port. Choose a player for each colour and press *New game*:
+
+- **You against the engine:** click a piece, then its target square. *Take back* returns to your previous move.
+- **An easier opponent:** *Version 1* looks only two moves deep; higher numbers play better.
+- **Watch a match:** choose an agent for both colours.
+
+The thinking time is approximate, because every version divides its clock in its own way. The server is only reachable from this computer.
+
+## Play in the terminal
 
 ```sh
 .venv/bin/python -m chess_engine.play --colour black

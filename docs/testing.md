@@ -10,6 +10,7 @@
 | Alpha-beta | Same value as minimax, fewer nodes |
 | Evaluation | Mirroring the position flips the sign of the score |
 | Mate in one | Found with both colours |
+| Browser board | Page, pieces, rules, answers of the agents, and that illegal requests are refused |
 | Full games | Against v1 on a five-second clock, with no timeout and no illegal move |
 
 The full games run in real time, so a heavily loaded machine can make them fail.

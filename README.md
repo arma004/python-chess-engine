@@ -52,8 +52,10 @@ git clone https://github.com/arma004/python-chess-engine.git
 cd python-chess-engine
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt -e .
-.venv/bin/python -m chess_engine.play
+.venv/bin/python play_match.py
 ```
+
+This opens a board in the browser. Pick who plays White and Black: you, the engine, or any earlier version.
 
 Or watch it play the very first version:
 
@@ -72,6 +74,7 @@ Needs Python 3.10 or newer.
 ## Project structure
 
 ```
+play_match.py   play in the browser, or let two agents play each other
 src/chess_engine/
   engine.py     the engine (v16), one self-contained file
   match.py      lets two agent files play each other on a clock
@@ -79,7 +82,7 @@ src/chess_engine/
 versions/       v1 to v15, the development line before the current engine
 variants/       variants A and C, developed in parallel as rivals (variant B became v16)
 reports/        raw logs of the training runs and paired tests
-tests/          move generator, search and full games
+tests/          move generator, search, browser board and full games
 docs/           architecture, reinforcement learning, decisions, usage, testing
 ```
 
