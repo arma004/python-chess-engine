@@ -1,71 +1,27 @@
 # Architecture
 
-Everything that plays is in `src/chess_engine/engine.py`. It is one self-contained file, so any version can be loaded and matched against any other.
+The search runs in C because it has to visit millions of positions per second. Everything that is not speed-critical (clock, matches, playing) is Python and calls the core through ctypes.
 
-A move goes through these steps: `act` reads the clock, `_choose` converts the FEN to the engine's board, `_time_budget` sets the time limits, `Search.root` searches, and the best move is returned in UCI notation. If anything fails, the first legal move is played, because an error would lose the game.
+```
+  play_match.py
+        |
+play.py   match.py
+     \    /
+    engine.py
+        |
+core/__init__.py  (ctypes)
+        |
+     core.c      engine with one or more search threads
+     search.h    principal variation search
+     nnue.h      neural and hand-set evaluation
+     board.h     bitboards, move generation, exchange evaluation
+```
 
 ## Board
 
-The board is a string of 120 characters, always seen from the side to move. After every move it is reversed and its upper and lower case are swapped, so one move generator serves both colours. The idea of the rotated string board comes from the open-source engine [Sunfish](https://github.com/thomasahle/sunfish). The border around the 64 squares saves bounds checks.
-
-Material and piece-square scores are updated with each move, so they need no recomputation at the leaves.
-
-## Search
-
-`Search.root` runs iterative deepening: depth 1, 2, 3 and so on until the time is up. Each iteration sorts the moves for the next one. `Search.search` is a negamax alpha-beta search with principal variation search: the first move gets the full window, later moves a minimal one, and they are searched again only if they turn out better than expected.
-
-Alpha-beta prunes most when the best move comes first. `Search._ordered` therefore tries moves in this order:
-
-1. the best move stored in the transposition table
-2. captures, most valuable victim and least valuable attacker first
-3. queen promotions
-4. killer moves (quiet moves that caused a cutoff at the same ply)
-5. other quiet moves by history score
-
-Checks are searched one ply deeper. Leaves go to the quiescence search `Search.qsearch`, which continues with captures and queen promotions until the position is quiet.
-
-## Pruning
-
-Alpha-beta pruning is exact: it returns the minimax value. The other techniques are bets. They can miss something, but the time they save buys extra depth.
-
-| Technique | Idea | When it applies |
-|---|---|---|
-| Alpha-beta | The opponent would never allow this line, so its details do not matter | always |
-| Mate distance | A shorter mate is already known | always |
-| Null move | If passing the turn still leaves us above beta, a real move will too | depth 2 and up, 2 plies shallower (3 from depth 6); not with only king and pawns, where passing can be the best move (zugzwang) |
-| Reverse futility | The static score is so far above beta that the opponent will not catch up | depth 1 to 3, margin 110 centipawns per ply |
-| Futility | The static score is so far below alpha that a quiet move will not help | depth 1 to 2, margin 120 centipawns per ply |
-| Late move pruning | Moves sorted far back are rarely the best | quiet moves after the 6th, 11th or 18th at depth 1, 2 or 3 |
-| Delta pruning | Even winning this piece does not reach alpha | quiescence search, margin 200 centipawns |
-| Losing captures | A valuable piece takes a cheaper, defended one | quiescence search |
-
-Late move reductions belong to the same family: from depth 3, quiet moves after the third are searched one ply shallower, after the eighth two plies (one less on the principal variation). If a reduced move beats alpha, it is searched again at full depth.
-
-Null-move, futility, reverse futility and late move pruning are switched off in check and on the principal variation. Futility and late move pruning never drop a move that gives check.
-
-## Evaluation
-
-`evaluate_pos` returns centipawns from the side to move's point of view. Each piece has a middlegame and an endgame value, blended by the material left on the board. Added to that are pawn structure (doubled, isolated and passed pawns, cached per pawn placement), king shelter, rooks on open and half-open files, the bishop pair and a tempo bonus. `endgame_adjust` scales down endgames the stronger side cannot win and drives the losing king to the edge in won ones.
-
-Repetitions and the fifty-move rule count as slightly bad (20 centipawns), so the engine avoids draws in level positions. If the opponent is almost out of time, the penalty rises to 80.
-
-## Clock
-
-`_time_budget` keeps 0.5 s in reserve and plans 1/26 of the rest for each move. No new depth starts after half of that; a running search is aborted at 2.5 times the target, and never uses more than 20 % of the usable time. The engine also compares the time it was charged with the time it measured itself and plans for the difference.
-
-## Textbook functions
-
-`evaluate`, `minimax` and `alphabeta` take a FEN string and use python-chess. They show what alpha-beta saves and do not choose moves in a game.
-
-## The C core
-
-`src/chess_engine/core` is the base of the next engine. So far it contains the board, the move generator and the evaluation, and the current engine does not use it.
-
-### Bitboards
-
 Each piece type and each colour is a 64-bit integer. Sliding pieces look up their attacks in magic bitboard tables, which are built at start-up. Moves are generated only if they answer a check, and `legal` sorts out pinned pieces. A move copies the position instead of undoing it later, which keeps the code short.
 
-### Evaluation network
+## Evaluation network
 
 The network is an NNUE (efficiently updatable neural network):
 
@@ -79,4 +35,56 @@ The network is an NNUE (efficiently updatable neural network):
 - *Mirrored:* the board is flipped so that the own king is always on files a to d. The network sees every pattern twice as often.
 - *Integer arithmetic:* weights are 16-bit integers, which the compiler turns into vector instructions. The activation is a squared clipped ReLU.
 
-It was trained only on games the engine played against itself. The first round of games used the hand-set evaluation, which is still in `nnue.h`.
+Before the value is used, it moves towards zero as the fifty-move counter grows. A correction history adds what recent searches showed about similar pawn structures and piece placements.
+
+## Search
+
+`think` runs iterative deepening with aspiration windows. `search` is a principal variation search, and `qsearch` resolves captures at the leaves. With several threads, all search the same position and share the transposition table (Lazy SMP).
+
+### Pruning
+
+Alpha-beta pruning and mate distance pruning are exact. The rest are bets that a line is not worth its time.
+
+| Technique | Idea |
+|---|---|
+| Reverse futility | Far above beta at low depth: the opponent will not catch up |
+| Razoring | Far below alpha at low depth: only captures could help, so check just those |
+| Null move | If passing still beats beta, a real move will too. Not in pawn endgames, where passing can be best |
+| ProbCut | A good capture that beats a raised beta in a shallow search will beat beta in a deep one |
+| Late move pruning | After enough quiet moves at low depth, the rest are skipped |
+| Futility | Quiet moves cannot lift a position that is too far below alpha |
+| History pruning | Skips quiet moves that have failed in similar places |
+| SEE pruning | Skips moves that lose too much in the exchange on their target square |
+
+### Reductions and extensions
+
+- *Late move reductions:* later moves are searched less deeply, depending on depth, move number, history and whether the position is improving. If one surprises, it is searched again.
+- *Singular extension:* if the table move is much better than all others, it is searched deeper. If several moves beat beta, the node is cut at once.
+- *Internal iterative reduction:* without a table move, the node is searched one ply less.
+
+### Move ordering
+
+Table move, good captures (victim value plus capture history), killer moves, countermove, quiet moves by history, losing captures. Quiet histories cover the move itself and its combination with the moves one, two and four plies earlier.
+
+### What each technique is worth
+
+The engine against itself with one technique switched off, 800 games each at 8,000 nodes per move, ± is the 95 % interval:
+
+| Technique | Elo |
+|---|---|
+| Late move reductions | +79 ± 19 |
+| Late move pruning | +73 ± 19 |
+| Singular extension | +64 ± 19 |
+| SEE pruning | +52 ± 19 |
+| Reverse futility | +50 ± 18 |
+| Futility and razoring | +34 ± 19 |
+| Continuation history | +29 ± 18 |
+| Correction history | +28 ± 18 |
+| Null move | −4 ± 19 |
+| ProbCut | −6 ± 19 |
+
+Null move and ProbCut were also tested at 60,000 nodes per move (500 games each) and stayed neutral: +3 ± 20 and −1 ± 20. The other techniques seem to cover what they usually gain. They are kept because they cost nothing and may help in longer searches.
+
+## Clock
+
+`time_limits` in `engine.py` plans 1/22 of the remaining time per move plus most of the increment, and sets a hard maximum. The search stops earlier if the best move is stable and takes most of the effort, and later if the score drops.

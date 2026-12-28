@@ -7,6 +7,7 @@ whole game; running out of time or answering with an illegal move loses.
 import argparse
 import importlib.util
 import itertools
+import random
 import time
 from pathlib import Path
 
@@ -37,9 +38,20 @@ def observe(board, clock):
     }
 
 
-def play_game(white, black, clock_s=CLOCK_S):
+def random_opening(plies, seed):
+    """A game that starts with random moves, so repeated matches do not repeat the same game."""
+    rng = random.Random(seed)
+    while True:
+        board = chess.Board()
+        while board.ply() < plies and not board.is_game_over():
+            board.push(rng.choice(list(board.legal_moves)))
+        if not board.is_game_over():
+            return board
+
+
+def play_game(white, black, clock_s=CLOCK_S, board=None):
     """Play one game and return (result, reason, board); result is "1-0", "0-1" or "1/2-1/2"."""
-    board = chess.Board()
+    board = board or chess.Board()
     players = {chess.WHITE: white, chess.BLACK: black}
     clock = {chess.WHITE: clock_s, chess.BLACK: clock_s}
     while (outcome := board.outcome(claim_draw=True)) is None:
@@ -63,6 +75,8 @@ def main():
     parser.add_argument("--agent", type=Path, default=ENGINE, help="agent file to test (default: the engine)")
     parser.add_argument("--games", type=int, default=2)
     parser.add_argument("--clock", type=float, default=CLOCK_S, help="seconds per player and game")
+    parser.add_argument("--random-plies", type=int, default=0,
+                        help="start every pair of games with this many random moves")
     args = parser.parse_args()
 
     points = 0.0
@@ -70,7 +84,8 @@ def main():
         agent, opponent = load_agent(args.agent), load_agent(args.opponent)
         as_white = number % 2 == 0
         pair = (agent, opponent) if as_white else (opponent, agent)
-        result, reason, board = play_game(*pair, clock_s=args.clock)
+        result, reason, board = play_game(*pair, clock_s=args.clock,
+                                          board=random_opening(args.random_plies, number // 2))
         score = 0.5 if result == "1/2-1/2" else float((result == "1-0") == as_white)
         points += score
         colour = "white" if as_white else "black"
