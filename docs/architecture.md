@@ -56,3 +56,9 @@ Repetitions and the fifty-move rule count as slightly bad (20 centipawns), so th
 ## Textbook functions
 
 `evaluate`, `minimax` and `alphabeta` take a FEN string and use python-chess. They show what alpha-beta saves and do not choose moves in a game.
+
+## The C core
+
+`src/chess_engine/core` is the base of the next engine. So far it contains the board and the move generator, and the current engine does not use it.
+
+Each piece type and each colour is a 64-bit integer. Sliding pieces look up their attacks in magic bitboard tables, which are built at start-up. Moves are generated only if they answer a check, and `legal` sorts out pinned pieces. A move copies the position instead of undoing it later, which keeps the code short.
