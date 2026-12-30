@@ -59,6 +59,24 @@ Repetitions and the fifty-move rule count as slightly bad (20 centipawns), so th
 
 ## The C core
 
-`src/chess_engine/core` is the base of the next engine. So far it contains the board and the move generator, and the current engine does not use it.
+`src/chess_engine/core` is the base of the next engine. So far it contains the board, the move generator and the evaluation, and the current engine does not use it.
+
+### Bitboards
 
 Each piece type and each colour is a 64-bit integer. Sliding pieces look up their attacks in magic bitboard tables, which are built at start-up. Moves are generated only if they answer a check, and `legal` sorts out pinned pieces. A move copies the position instead of undoing it later, which keeps the code short.
+
+### Evaluation network
+
+The network is an NNUE (efficiently updatable neural network):
+
+```
+768 inputs (piece, square)  ->  256 neurons  (own view)       \
+                                                                ->  1 of 8 outputs, by number of pieces
+768 inputs                  ->  256 neurons  (opponent's view) /
+```
+
+- *Incremental:* a move changes two to four inputs, so the first layer is adjusted and not recomputed. The update is postponed until a position is really evaluated.
+- *Mirrored:* the board is flipped so that the own king is always on files a to d. The network sees every pattern twice as often.
+- *Integer arithmetic:* weights are 16-bit integers, which the compiler turns into vector instructions. The activation is a squared clipped ReLU.
+
+It was trained only on games the engine played against itself. The first round of games used the hand-set evaluation, which is still in `nnue.h`.

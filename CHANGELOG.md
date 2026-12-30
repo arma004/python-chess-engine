@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- The engine went to school and was its own teacher: a neural evaluation, learned from 45 million positions of self-play, no human games needed (#6)
 - New floorboards: a C core with bitboards that counts millions of positions before your coffee cools. The engine moves in later (#5)
 - Pull up a chair: `python play_match.py` puts a board in your browser, where you can play the engine, challenge its younger selves or just watch them argue (#4)
 - The engine takes its seat: v16 plays a whole game in five seconds, and `python -m chess_engine.play` lets you find out how that feels from the other side (#2)
