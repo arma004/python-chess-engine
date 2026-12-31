@@ -19,41 +19,31 @@ The thinking time is approximate, because every version divides its clock in its
 ## Play in the terminal
 
 ```sh
-.venv/bin/python -m chess_engine.play --colour black
+.venv/bin/python -m chess_engine.play --colour black --seconds 0.5
 ```
 
-Enter moves as `Nf3` or `g1f3`; `quit` ends the game. The engine plans each move as if it had `--clock` seconds left for the whole game (default 5). Give it more to make it think longer:
-
-```sh
-.venv/bin/python -m chess_engine.play --clock 60
-```
+Enter moves as `Nf3` or `g1f3`; `quit` ends the game. The engine shows its score in pawns, positive if it is better. `--fen` starts from another position.
 
 ## Let two agents play
 
 ```sh
-.venv/bin/python -m chess_engine.match variants/variant_c.py --games 4
+.venv/bin/python -m chess_engine.match versions/chess_agent_v16.py --games 4 --random-plies 6
 .venv/bin/python -m chess_engine.match versions/chess_agent_v1.py --agent versions/chess_agent_v8.py
 ```
 
-Colours alternate, and every game starts from the initial position. A few games say little about strength, see [testing](testing.md#comparing-versions).
+Colours alternate. Without `--random-plies`, every game starts from the initial position and games repeat themselves.
 
 ## Use it from code
 
 ```python
 import chess
-from chess_engine import engine
+from chess_engine.engine import Engine
 
 board = chess.Board()
-answer = engine.act({
-    "fen": board.fen(),
-    "history": [],                 # moves so far, UCI
-    "legal_moves": [m.uci() for m in board.legal_moves],
-    "ply": 0,
-    "time_remaining_s": 5.0,       # for the rest of the game
-})
-print(answer["move"])
+with Engine(hash_mb=64, threads=1) as engine:
+    result = engine.search(board, maximum=0.5)
+    print(result.move, result.score, result.depth)
+    print(engine.evaluate(board))
 ```
 
-`engine.evaluate(fen)` returns the static score in centipawns, positive if White is better. `engine.minimax(fen, depth)` and `engine.alphabeta(fen, depth)` return the value and the number of nodes visited.
-
-The engine keeps its transposition table and clock statistics between calls. For several games in one process, load a fresh copy per game with `chess_engine.match.load_agent`.
+Limits can be combined: `maximum` (seconds), `planned` (seconds, stops early if the move is clear), `nodes` and `depth`. Scores are centipawns for the side to move; `result.info.mate` holds the distance to a forced mate. Moves on the board's move stack count for repetitions.

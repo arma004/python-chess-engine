@@ -1,54 +1,50 @@
 # Reinforcement learning
 
-Two learning methods were used while the engine was developed, both offline. Nothing is learned during a game. The starting point was v12, whose evaluation is a weighted sum of features and therefore easy to train.
+Learning was tried twice. In v12 it failed, in v17 it became the core of the engine.
 
-**Outcome:** neither method produced settings that beat v12 in a fair test, so none of the learned values are in the final engine.
+## Learning from self-play (v17)
 
-## TD learning of the evaluation weights
+**The loop**
+1. The current engine plays games against itself. Every game starts with 8 or 9 random moves, so no two are alike.
+2. Quiet positions are stored with the score of the search and the final result.
+3. A network learns to predict both, and becomes the evaluation of the next round.
 
-**Setup**
-- *State:* the position at the end of the principal variation, described by its evaluation features
-- *Value:* the evaluation, squashed with tanh(score / 450) so it can be compared with game results
-- *Reward:* the result of the game
-- *Update:* temporal difference on a linear function, θ ← θ + α · δ · x, where δ is the difference between successive value estimates and x the feature vector. Changes were clipped to keep single games from throwing the weights off.
-- *Opponents:* Stockfish on a ladder that adapted to the engine's strength, rival variants, and the engine itself
-- White and Black were trained separately
+This is approximate policy evaluation and improvement: the search acts better than the raw network, and the network learns to catch up with the search. The training target combines two classic return estimates:
 
-**Stage A** trained three generations of about 1,000 games each. A generation was kept if it did not score worse than the one before.
+target = (1 − λ) · search value + λ · game result
 
-**Stage A2** trained four more generations and fitted the weights again from v12, on all games at once: about 188,000 positions per colour.
+The search value is a bootstrapped estimate, as in TD learning. The game result is a Monte Carlo return. The first round had to start from something, so it was played with the hand-set evaluation of v16.
 
-Strict check against v12, same openings and opponents:
+**Results**
 
-| | As White | As Black | Paired tasks per colour |
+| Round | Played by | Positions | λ | Elo against the previous stage |
+|---|---|---|---|---|
+| 1 | hand-set evaluation | 2.7 million | 0.1 | +167 ± 21 |
+| 2 | network 1 | 8.1 million | 0.1 | +234 ± 22 |
+| 3 | network 2 | 14.1 million | 0.1 | +109 ± 18 |
+| 4 | network 3, tuned search | 20.1 million | 0.15 | +69 ± 16 |
+
+1,000 to 1,200 games each at 8,000 nodes per move, ± is the 95 % interval. Rounds 2 to 4 also reused the positions of the round before. Gains measured in self-play are usually larger than against other engines.
+
+**What went wrong first**
+
+The very first network was no better than the hand-set evaluation (−22 ± 26 Elo). It had seen 2.3 million positions about 60 times with λ = 0.3 and memorised the results of single games: the training error kept falling while the validation error rose. With about 10 passes and λ = 0.1, nearly the same data gave +167 Elo.
+
+## Tuning the search with SPSA (v17)
+
+The search has 31 numbers such as margins and reductions. SPSA changes all of them at once, randomly up or down, lets the two opposite versions play, and moves a little towards the winner. After 19,200 games the tuned version scored +20 ± 12 Elo over 2,000 new games. At four times the search effort it was +14 ± 17.
+
+## The earlier attempt (v12)
+
+The evaluation of v12 was a weighted sum of hand-made features. TD learning adjusted the weights, θ ← θ + α · δ · x, in about 9,000 games against Stockfish, rival variants and itself.
+
+| Strict check against v12 | As White | As Black | Paired tasks per colour |
 |---|---|---|---|
-| Stage A | +0.019 ± 0.036 | +0.006 ± 0.041 | 240 |
-| Stage A2 | −0.016 ± 0.030 | −0.015 ± 0.030 | 400 |
+| Three rounds | +0.019 ± 0.036 | +0.006 ± 0.041 | 240 |
+| Four more rounds, fitted on all games | −0.016 ± 0.030 | −0.015 ± 0.030 | 400 |
 
-All four differences are smaller than one standard error, so v12 kept its weights.
+Score differences, ± is one standard error. Nothing was gained, so v12 kept its weights. UCB1, a multi-armed bandit algorithm, was used to give more test games to promising settings. It chose the features of v7, but its favourite parameters for v12 failed a second test on new games.
 
-**What we learned**
-- *Small gates are misleading.* Single generations looked good (up to +0.097), but the gains did not add up. Accepting every non-negative result keeps the lucky ones.
-- *The features were the limit.* The learned weights predicted held-out results only about 0.15 % better, which suggests v12 was already close to the best this set of features allows. Strength had to come from deeper search, and that is where the later pruning work paid off.
+**Why it works now:** the learned weights of v12 predicted results only 0.15 % better, so the features were the limit, not the learning. The network finds its own features. There is also far more to learn from: 45 million positions instead of fewer than 200,000 per colour.
 
-## UCB1 for tuning
-
-Choosing between several settings is a multi-armed bandit problem: each setting is an arm, each game a pull. UCB1 gives the next game to the arm with the highest
-
-mean score + C · √(ln N / n)
-
-where N is the number of games so far and n the number this arm has played. Promising settings get more games, weak ones only a few.
-
-UCB1 picked the feature set of v7 and helped choose changes up to v10. Stage B then used it for the search and clock parameters of v12. The three arms with the most games as White:
-
-| As White | Mean score | Games |
-|---|---|---|
-| `extension_2_margin_30` | 0.498 ± 0.021 | 492 |
-| `lmr_after_2_moves` | 0.490 ± 0.020 | 570 |
-| `current` (v12) | 0.441 ± 0.035 | 162 |
-
-The winner then scored worse than v12 in a separate confirmation test and was dropped. The best arm of a bandit run has usually been lucky as well as good, so its score needs a second test on fresh games.
-
-## Data
-
-The full log is in [reports/reinforcement_learning.md](../reports/reinforcement_learning.md). The training scripts are not part of this repo.
+The full log of these runs is in [reports/reinforcement_learning.md](../reports/reinforcement_learning.md).

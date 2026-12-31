@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "python-chess-engine"
-version = "0.1.0"
-description = "Chess engine in pure Python that plays a whole game on a five-second clock"
+version = "1.0.0"
+description = "Chess engine with a neural evaluation learned from self-play: C search core and Python tooling"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"

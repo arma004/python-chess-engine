@@ -1,49 +1,48 @@
 # python-chess-engine
 
-Chess engine in pure Python that plays a whole game on a five-second clock, using alpha-beta search, heavy pruning and reinforcement learning experiments.
+Chess engine that taught itself to evaluate positions: a neural network learned from self-play, a fast search core in C, and everything else in Python.
 
 | | |
 |---|---|
-| [⚙️ Architecture](docs/architecture.md) | Board, search, every pruning technique, evaluation and clock |
-| [🎓 Reinforcement learning](docs/reinforcement_learning.md) | TD learning of the evaluation, UCB1 tuning, and what came of both |
-| [🧠 Technical decisions](docs/decisions.md) | From v1 to v16: what was tried, what it measured, what was rejected |
-| [📖 Usage guide](docs/usage.md) | Playing, running matches, using the engine from code |
-| [🧪 Testing](docs/testing.md) | What the tests check and how versions are compared |
+| [⚙️ Architecture](docs/architecture.md) | Board, network, search and every pruning technique |
+| [🎓 Reinforcement learning](docs/reinforcement_learning.md) | How the network learned from self-play, and the earlier attempts that failed |
+| [🧠 Technical decisions](docs/decisions.md) | From v1 to v17: what was tried, what it measured, what was rejected |
+| [📖 Usage guide](docs/usage.md) | Playing, matches, using the engine from code |
+| [🧪 Testing](docs/testing.md) | What the tests check and how strength is measured |
 
 ## Description
 
-Each player gets **five seconds for the entire game**, in Python, so the hard part is deciding what not to search. A late answer loses the game.
+The project started as a pure Python engine that had to play a whole game in five seconds. Sixteen versions later its hand-written evaluation had reached its limit. Version 17 replaces it with a small neural network that learned chess from the engine's own games, on a laptop, without any human games or another engine's evaluations.
+
+## Strength
+
+| Opponent | Games | Wins / draws / losses |
+|---|---|---|
+| v16, the best pure Python version (5 s per game) | 30 | 29 / 1 / 0 |
+| Stockfish 2800 (10 s + 0.1 s) | 60 | 47 / 11 / 2 |
+| Stockfish 3000 | 60 | 36 / 13 / 11 |
+| Stockfish 3190, its highest limited level | 60 | 26 / 16 / 18 |
+| Stockfish at full strength | 20 | 0 / 4 / 16 |
+
+That puts it at roughly 3150 to 3250 on the scale of Stockfish's `UCI_Elo` option. The scale is calibrated for longer games and is not a human or FIDE rating. All games used one thread per engine.
 
 ## Techniques
 
-**Search**
-- Iterative deepening with negamax alpha-beta and principal variation search
-- Transposition table, killer moves and history heuristic for move ordering
-- Quiescence search, so positions are only judged once the captures are over
-
-**Pruning**
-- *Alpha-beta pruning* skips moves that cannot change the result. In a busy middlegame position at depth 3 it visits 3,174 nodes where plain minimax visits 99,950, for the same value.
-- *Null-move, reverse futility, futility and late move pruning* drop lines that are very unlikely to matter
-- *Delta pruning* does the same for hopeless captures in the quiescence search
-- *Late move reductions* search unpromising moves less deeply first
-
 **Reinforcement learning**
-- *Temporal-difference learning* of the evaluation weights, from about 9,000 training games against Stockfish, rival variants and the engine itself
-- *UCB1*, a multi-armed bandit algorithm, to spend test games on the most promising settings
-- The learned weights did not beat the hand-set ones in a strict paired test, so **the final engine plays with hand-set weights**. [The write-up](docs/reinforcement_learning.md) shows the numbers and the likely reason.
+- The engine plays itself, and a network learns to predict the search result and the outcome of the game. The better network then plays the next round.
+- Four rounds and 45 million positions gained several hundred Elo over the hand-set evaluation
+- 31 search parameters were tuned by self-play with SPSA
 
-**Evaluation**
-- Material and piece-square tables blended between middlegame and endgame, pawn structure, passed pawns, king shelter, rooks on open files, bishop pair, endgame knowledge
+**Pruning and selectivity**
+- Alpha-beta with principal variation search, aspiration windows and a shared transposition table
+- Null-move, reverse futility, futility, razoring, late move, history and SEE pruning, ProbCut
+- Late move reductions and singular extensions
 
-## Results
+**Move ordering**
+- Capture, butterfly, countermove and continuation histories, killer moves, static exchange evaluation
 
-| Match-up | Games | Score |
-|---|---|---|
-| v12 against the baseline v1 | 40 | 40 wins, 0 draws, 0 losses |
-| v16 (this engine) against a pool of Stockfish levels and variants A and C, as White | 200 | 0.613 (v15 in the same games: 0.500) |
-| The same as Black | 200 | 0.655 (v15: 0.542) |
-
-A win counts 1, a draw 0.5. Every game was played with five seconds per player.
+**Speed**
+- Bitboards with magic move generation, a network that is updated incrementally with every move, Lazy SMP on several threads: about 3.4 million positions per second on one core of an Apple M3
 
 ## Quick start
 
@@ -59,33 +58,28 @@ python3 -m venv .venv
 
 This opens a board in the browser. Pick who plays White and Black: you, the engine, or any earlier version.
 
-Or watch it play the very first version:
-
-```sh
-.venv/bin/python -m chess_engine.match versions/chess_agent_v1.py
-```
-
 ## Technologies
 
-- Python; the search itself uses only the standard library
-- C11 for the new core with bitboards and a neural network, called through ctypes. The engine does not use it yet
-- [python-chess](https://python-chess.readthedocs.io) for the rules in matches and for the textbook `minimax` and `alphabeta`
+- C11 for the search core, called through ctypes
+- Python 3.10 or newer for matches and tests
+- PyTorch for training the network (not needed to play)
+- [python-chess](https://python-chess.readthedocs.io) for the rules outside the search
 - pytest
 
 ## Project structure
 
 ```
-play_match.py   play in the browser, or let two agents play each other
+play_match.py     play in the browser, or let two agents play each other
 src/chess_engine/
-  engine.py     the engine (v16), one self-contained file
-  match.py      lets two agent files play each other on a clock
-  core/         C core in progress: bitboards, move generation and neural evaluation
-  play.py       play against the engine in the terminal
-versions/       v1 to v15, the development line before the current engine
-variants/       variants A and C, developed in parallel as rivals (variant B became v16)
-reports/        raw logs of the training runs and paired tests
-tests/          move generator, search, browser board and full games
-docs/           architecture, reinforcement learning, decisions, usage, testing
+  core/           board.h, nnue.h, search.h and core.c, plus the trained network net.bin
+  engine.py       Python interface to the core
+  play.py         play in the terminal
+  match.py        lets two agent files play each other on a clock
+versions/         v1 to v16, the pure Python line
+variants/         variants A and C, rivals of the Python line (variant B became v16)
+reports/          raw logs of the experiments up to v16
+tests/            move generator, network, search, browser board and full games
+docs/             architecture, reinforcement learning, decisions, usage, testing
 ```
 
 ## Contributing

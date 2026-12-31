@@ -25,13 +25,24 @@ Scores count a win as 1 and a draw as 0.5. "±" is one standard error.
 | v13 | null-move, reverse futility and futility pruning | White +0.043 ± 0.041, Black +0.095 ± 0.042 |
 | v14 | late move and delta pruning as White | White +0.077 ± 0.038 |
 | v15 | opening book as White | White +0.052 ± 0.033 |
-| **v16** | **replaced by variant B** | **+0.113 ± 0.038 as White, +0.113 ± 0.043 as Black against v15** |
+| v16 | replaced by variant B | +0.113 ± 0.038 as White, +0.113 ± 0.043 as Black against v15 |
+| **v17** | **C core, neural evaluation learned from self-play** | **29 wins, 1 draw against v16** |
 
 ## Why v16 is a different engine
 
 Three variants were developed in parallel to the main line. Variant B, with its own evaluation and more aggressive pruning for both colours, scored about 0.6 to 0.8 against v12 to v15. To rule out that it was only good against our own line, it was compared with v15 on a neutral pool of Stockfish levels and variants A and C. It was better with both colours, so it became the engine.
 
-## Tried and rejected
+## v17: a new core
+
+- **C instead of Python for the search.** v16 was limited by speed, and Python itself was the reason. The rest stayed in Python. The price is that installing needs a C compiler; `versions/chess_agent_v16.py` still runs without one.
+- **A learned evaluation instead of more hand-made terms.** The experiments with v12 had shown that better weights for the old features gain nothing.
+- **Only our own games as training data.** Evaluations by Stockfish would probably give a stronger network faster. Learning from self-play keeps the engine independent, and Stockfish only serves as a yardstick.
+- **A small network (256 neurons).** It fits the amount of data a laptop can produce in an afternoon.
+- **Many shallow games instead of few deep ones.** Reducing the effort per move from 4,000 to 1,500 nodes gave more positions, which helped against overfitting.
+
+Result: 29 wins and 1 draw in 30 games against v16, see the [README](../README.md#strength) for Stockfish.
+
+## Tried and rejected up to v16
 
 - **Learned evaluation weights and UCB1-tuned parameters:** no gain, see [reinforcement learning](reinforcement_learning.md)
 - **Opening book as Black:** −0.247 ± 0.045. The same book helped as White.
@@ -40,6 +51,7 @@ Three variants were developed in parallel to the main line. Variant B, with its 
 
 ## Known limits
 
-- Margins, reductions and the clock reserve are set by hand.
-- In our tests, variant C was about as strong or stronger.
-- There is no opening book; the table in the engine is empty.
+- Null move and ProbCut show no measurable gain in short searches.
+- There is no opening book and no endgame tablebase support.
+- The engine does not think on the opponent's time.
+- On a chip with fast and slow cores, more threads than fast cores make it weaker.

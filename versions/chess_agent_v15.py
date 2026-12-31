@@ -10,7 +10,7 @@ in won endgames, driving the losing king to the edge) whose material part is upd
 Forward pruning gives more depth in the same time: null-move pruning, reverse futility pruning and
 futility pruning of quiet moves near the leaves (never in check, on the principal variation or near mates);
 as White also late move pruning and delta pruning of hopeless captures in the quiescence search.
-As White, the first moves come from a small opening book: the main lines of opening theory used by the
+As White, the first moves come from a small opening book: the main lines of opening theory used by
 variant C, always taking the most frequent move (measured: helps as White, not as Black).
 Each move gets a share of the remaining clock that depends on how much material is left, with more time
 for critical moves. The colour decides how a draw is valued: as White we play to win and a draw counts

@@ -1,7 +1,7 @@
-/* Library interface of the C core. */
+/* Library interface: network evaluation and search. */
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
-#include "nnue.h"
+#include "search.h"
 
 #ifdef _WIN32
 #define API __declspec(dllexport)
@@ -10,12 +10,89 @@
 #endif
 
 static pthread_once_t once = PTHREAD_ONCE_INIT;
-API void core_init(void) { pthread_once(&once, init_board); }
+static void init_all(void) { init_board(); init_search(); }
+
+API void core_init(void) { pthread_once(&once, init_all); }
 API int net_bytes(void) { return sizeof(Net); }
 
 API U64 core_perft(const char *fen, int depth) {
     Pos p;
     return parse_fen(&p, fen) ? perft(&p, depth) : 0;
+}
+
+/* ------------------------------------------------------------------ engine */
+typedef struct {
+    Table tt;
+    Net *net;
+    Thread **threads;
+    int n;
+    _Atomic int stop;
+} Engine;
+
+API Engine *engine_new(int mb, int threads, const void *net) {
+    core_init();
+    Engine *e = calloc(1, sizeof *e);
+    if (net) { e->net = malloc(sizeof(Net)); memcpy(e->net, net, sizeof(Net)); }
+    tt_alloc(&e->tt, mb);
+    e->n = threads;
+    e->threads = calloc(threads, sizeof *e->threads);
+    for (int i = 0; i < threads; i++) if (posix_memalign((void **)&e->threads[i], 64, sizeof(Thread))) return NULL; else memset(e->threads[i], 0, sizeof(Thread));
+    return e;
+}
+API void engine_free(Engine *e) {
+    for (int i = 0; i < e->n; i++) free(e->threads[i]);
+    free(e->threads); free(e->net); free(e->tt.e); free(e);
+}
+API void engine_new_game(Engine *e) {
+    memset(e->tt.e, 0, e->tt.n * sizeof(Entry));
+    for (int i = 0; i < e->n; i++) thread_clear(e->threads[i]);
+}
+API void engine_stop(Engine *e) { atomic_store(&e->stop, 1); }
+
+static void *think_thread(void *t) { think(t); return NULL; }
+
+/* Plays the moves (UCI, separated by spaces) from fen and searches. Returns 0 if the input is invalid or the game is over. */
+API int engine_search(Engine *e, const char *fen, const char *moves, double soft, double hard, U64 nodes, int depth,
+                      void (*info)(int, int, int, U64, double, const char *), char *best, int *score, int *reached, U64 *total) {
+    double start = now();
+    Pos p, q; Delta d;
+    if (!parse_fen(&p, fen)) return 0;
+    U64 *keys = malloc(sizeof(U64) * (strlen(moves) / 4 + 2));
+    int n = 0;
+    char *copy = strdup(moves), *save = NULL;
+    for (char *m = strtok_r(copy, " ", &save); m; m = strtok_r(NULL, " ", &save)) {
+        Move mv = parse_move(&p, m);
+        if (!mv) { free(copy); free(keys); return 0; }
+        keys[n++] = p.key;
+        make_move(&p, &q, mv, &d);
+        p = q;
+    }
+    free(copy);
+    atomic_store(&e->stop, 0);
+    e->tt.age = (e->tt.age + 1) & 31;
+    pthread_t id[256];
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 16 << 20);
+    for (int i = 0; i < e->n; i++) {
+        Thread *t = e->threads[i];
+        prepare_root(t, &p, keys, n);
+        t->id = i; t->net = e->net; t->tt = &e->tt; t->params = DEFAULT_PARAMS; t->stop = &e->stop; t->start = start;
+        t->lim = (Limits){soft, hard, 0, nodes, depth};
+        t->info = i ? NULL : info;
+        pthread_create(&id[i], &attr, think_thread, t);
+    }
+    free(keys);
+    pthread_join(id[0], NULL);
+    atomic_store(&e->stop, 1);
+    for (int i = 1; i < e->n; i++) pthread_join(id[i], NULL);
+    *total = 0;
+    for (int i = 0; i < e->n; i++) *total += e->threads[i]->nodes;
+    Thread *t = e->threads[0];
+    if (!t->best) return 0;
+    move_str(t->best, best);
+    *score = t->score; *reached = t->depth_done;
+    return 1;
 }
 
 /* Static evaluation in centipawns for the side to move. */
@@ -66,5 +143,5 @@ API int core_selftest(const void *net, int games, U64 seed) {
     return bad;
 }
 
-static struct PyModuleDef module = {PyModuleDef_HEAD_INIT, "_core", "C core, used through ctypes.", -1, NULL, NULL, NULL, NULL, NULL};
+static struct PyModuleDef module = {PyModuleDef_HEAD_INIT, "_core", "Search core, used through ctypes.", -1, NULL, NULL, NULL, NULL, NULL};
 PyMODINIT_FUNC PyInit__core(void) { return PyModule_Create(&module); }

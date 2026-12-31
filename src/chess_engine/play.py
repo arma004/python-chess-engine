@@ -3,7 +3,7 @@ import argparse
 
 import chess
 
-from chess_engine.match import CLOCK_S, ENGINE, load_agent, observe
+from chess_engine.engine import Engine
 
 
 def ask_move(board):
@@ -23,25 +23,31 @@ def ask_move(board):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--colour", choices=("white", "black"), default="white", help="your colour")
-    parser.add_argument("--clock", type=float, default=CLOCK_S,
-                        help="thinking time assumed for every engine move, as if this much were left for the game")
+    parser.add_argument("--seconds", type=float, default=1.0, help="thinking time per engine move")
+    parser.add_argument("--threads", type=int, default=1)
+    parser.add_argument("--fen", default=chess.STARTING_FEN, help="position to start from")
     args = parser.parse_args()
 
-    board = chess.Board()
-    engine = load_agent(ENGINE)
+    board = chess.Board(args.fen)
     human = chess.WHITE if args.colour == "white" else chess.BLACK
-    clock = {chess.WHITE: args.clock, chess.BLACK: args.clock}
-    while not board.is_game_over(claim_draw=True):
-        if board.turn == human:
-            print(f"\n{board.unicode(orientation=human, empty_square='.')}\n")
-            move = ask_move(board)
-            if move is None:
-                return
-        else:
-            move = chess.Move.from_uci(engine.act(observe(board, clock))["move"])
-            print(f"engine: {board.san(move)}")
-        board.push(move)
-    print(f"\n{board.unicode(orientation=human, empty_square='.')}\n\n{board.result(claim_draw=True)}")
+
+    def show():
+        print(f"\n{board.unicode(orientation=human, empty_square='.')}\n")
+
+    with Engine(threads=args.threads) as engine:
+        while not board.is_game_over(claim_draw=True):
+            if board.turn == human:
+                show()
+                move = ask_move(board)
+                if move is None:
+                    return
+            else:
+                result = engine.search(board, maximum=args.seconds)
+                move = result.move
+                print(f"engine: {board.san(move)}  ({result.score / 100:+.2f}, depth {result.depth})")
+            board.push(move)
+    show()
+    print(board.result(claim_draw=True))
 
 
 if __name__ == "__main__":
