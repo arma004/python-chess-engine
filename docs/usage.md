@@ -24,6 +24,15 @@ The thinking time is approximate, because every version divides its clock in its
 
 Enter moves as `Nf3` or `g1f3`; `quit` ends the game. The engine shows its score in pawns, positive if it is better. `--fen` starts from another position.
 
+## Use it in a chess GUI
+
+Add `.venv/bin/chess-engine` as a UCI engine. Options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `Hash` | 64 | Size of the transposition table in MB |
+| `Threads` | 1 | Search threads. Best value: the number of fast cores |
+
 ## Let two agents play
 
 ```sh

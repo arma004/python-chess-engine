@@ -7,7 +7,7 @@ Chess engine that taught itself to evaluate positions: a neural network learned 
 | [⚙️ Architecture](docs/architecture.md) | Board, network, search and every pruning technique |
 | [🎓 Reinforcement learning](docs/reinforcement_learning.md) | How the network learned from self-play, and the earlier attempts that failed |
 | [🧠 Technical decisions](docs/decisions.md) | From v1 to v17: what was tried, what it measured, what was rejected |
-| [📖 Usage guide](docs/usage.md) | Playing, matches, using the engine from code |
+| [📖 Usage guide](docs/usage.md) | Playing, chess GUIs, matches, using the engine from code |
 | [🧪 Testing](docs/testing.md) | What the tests check and how strength is measured |
 
 ## Description
@@ -58,10 +58,12 @@ python3 -m venv .venv
 
 This opens a board in the browser. Pick who plays White and Black: you, the engine, or any earlier version.
 
+For a chess GUI such as Cute Chess or Arena, add `.venv/bin/chess-engine` as a UCI engine.
+
 ## Technologies
 
 - C11 for the search core, called through ctypes
-- Python 3.10 or newer for matches and tests
+- Python 3.10 or newer for UCI, matches and tests
 - PyTorch for training the network (not needed to play)
 - [python-chess](https://python-chess.readthedocs.io) for the rules outside the search
 - pytest
@@ -73,12 +75,13 @@ play_match.py     play in the browser, or let two agents play each other
 src/chess_engine/
   core/           board.h, nnue.h, search.h and core.c, plus the trained network net.bin
   engine.py       Python interface to the core
+  uci.py          UCI protocol for chess GUIs
   play.py         play in the terminal
   match.py        lets two agent files play each other on a clock
 versions/         v1 to v16, the pure Python line
 variants/         variants A and C, rivals of the Python line (variant B became v16)
 reports/          raw logs of the experiments up to v16
-tests/            move generator, network, search, browser board and full games
+tests/            move generator, network, search, UCI, browser board and full games
 docs/             architecture, reinforcement learning, decisions, usage, testing
 ```
 

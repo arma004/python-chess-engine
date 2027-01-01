@@ -1,20 +1,20 @@
 # Architecture
 
-The search runs in C because it has to visit millions of positions per second. Everything that is not speed-critical (clock, matches, playing) is Python and calls the core through ctypes.
+The search runs in C because it has to visit millions of positions per second. Everything that is not speed-critical (UCI, clock, matches) is Python and calls the core through ctypes.
 
 ```
-  play_match.py
-        |
-play.py   match.py
-     \    /
-    engine.py
-        |
-core/__init__.py  (ctypes)
-        |
-     core.c      engine with one or more search threads
-     search.h    principal variation search
-     nnue.h      neural and hand-set evaluation
-     board.h     bitboards, move generation, exchange evaluation
+            play_match.py
+                  |
+play.py   uci.py   match.py
+     \      |      /
+        engine.py
+            |
+      core/__init__.py  (ctypes)
+            |
+         core.c      engine with one or more search threads
+         search.h    principal variation search
+         nnue.h      neural and hand-set evaluation
+         board.h     bitboards, move generation, exchange evaluation
 ```
 
 ## Board

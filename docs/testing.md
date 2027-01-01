@@ -9,6 +9,7 @@
 | Perft | The move generator finds the published number of positions, up to 15.8 million, including castling, en passant and promotions |
 | Network | The incremental evaluation equals a fresh one in random games, and hash keys match; same score for both colours |
 | Search | Tactics, mate scores, no repetition in won positions, identical results on one thread for identical searches |
+| UCI | A real conversation with the process: options, clock, stop, positions without legal moves |
 | Browser board | Page, pieces, rules, answers of the agents, and that illegal requests are refused |
 | Full games | Against v16 on a five-second clock, with no timeout and no illegal move |
 
