@@ -63,7 +63,7 @@ For a chess GUI such as Cute Chess or Arena, add `.venv/bin/chess-engine` as a U
 ## Technologies
 
 - C11 for the search core, called through ctypes
-- Python 3.10 or newer for UCI, matches and tests
+- Python 3.10 or newer for UCI, matches, training and tests
 - PyTorch for training the network (not needed to play)
 - [python-chess](https://python-chess.readthedocs.io) for the rules outside the search
 - pytest
@@ -78,6 +78,7 @@ src/chess_engine/
   uci.py          UCI protocol for chess GUIs
   play.py         play in the terminal
   match.py        lets two agent files play each other on a clock
+training/         self-play, network training, parameter tuning, strength tests
 versions/         v1 to v16, the pure Python line
 variants/         variants A and C, rivals of the Python line (variant B became v16)
 reports/          raw logs of the experiments up to v16

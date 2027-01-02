@@ -34,6 +34,17 @@ The very first network was no better than the hand-set evaluation (−22 ± 26 E
 
 The search has 31 numbers such as margins and reductions. SPSA changes all of them at once, randomly up or down, lets the two opposite versions play, and moves a little towards the winner. After 19,200 games the tuned version scored +20 ± 12 Elo over 2,000 new games. At four times the search effort it was +14 ± 17.
 
+## Repeat it
+
+```sh
+.venv/bin/pip install -e ".[training]"
+.venv/bin/python training/selfplay.py data/round5.bin --net src/chess_engine/core/net.bin --positions 20e6 --nodes 2000
+.venv/bin/python training/train.py data/round5.bin --out data/round5.net --steps 12000 --result 0.15
+.venv/bin/python training/spsa.py data/spsa.json --net data/round5.net
+```
+
+Self-play makes about 4,000 positions per second on an Apple M3. It can be stopped and restarted at any time.
+
 ## The earlier attempt (v12)
 
 The evaluation of v12 was a weighted sum of hand-made features. TD learning adjusted the weights, θ ← θ + α · δ · x, in about 9,000 games against Stockfish, rival variants and itself.

@@ -5,10 +5,11 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- The whole training kit: self-play, network training, parameter tuning, ablations and a Stockfish gauntlet (#9)
 - UCI support, so the engine can finally sit down in your favourite chess GUI (#8)
 - A new search in C that looks at over three million positions per second, on one core or several (#7)
 - The engine went to school and was its own teacher: a neural evaluation, learned from 45 million positions of self-play, no human games needed (#6)
-- New floorboards: a C core with bitboards that counts millions of positions before your coffee cools. (#5)
+- New floorboards: a C core with bitboards that counts millions of positions before your coffee cools (#5)
 - Pull up a chair: `python play_match.py` puts a board in your browser, where you can play the engine, challenge its younger selves or just watch them argue (#4)
 - The engine takes its seat: v16 plays a whole game in five seconds, and `python -m chess_engine.play` lets you find out how that feels from the other side (#2)
 - A match runner that puts any two agent files at the board, swaps colours and keeps an eye on the clock (#2)
